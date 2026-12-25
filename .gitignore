@@ -4,9 +4,14 @@
 # macOS
 .DS_Store
 
+# Docker Compose
+/.env
+/.env.local
+/.env.*.local
+
 # Superpowers
 /AGENTS.md
-/.agents/skills/superpowers/
+/.agents/
 /.superpowers/
-/docs/superpowers/
+/docs/
 /.worktrees/

@@ -1,0 +1,7 @@
+services:
+  php:
+    build: ./docker/php
+    init: true
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./backend:/app

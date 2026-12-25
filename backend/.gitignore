@@ -1,0 +1,21 @@
+# Local tools and generated configuration
+/AGENTS.md
+/.symfony.local.yaml
+/auth.json
+/config/reference.php
+/config/schema.json
+
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/*/*.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
