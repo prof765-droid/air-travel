@@ -1,0 +1,12 @@
+# JetBrains IDE
+/.idea/
+
+# macOS
+.DS_Store
+
+# Superpowers
+/AGENTS.md
+/.agents/skills/superpowers/
+/.superpowers/
+/docs/superpowers/
+/.worktrees/
