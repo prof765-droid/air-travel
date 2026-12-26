@@ -27,6 +27,12 @@ final class AircraftModelSerializer
         ];
     }
 
+    /**
+     * @param array{
+     *     model: array{id: string, name: string},
+     *     capacities: list<array{service_class: string, seats: int}>
+     * } $data
+     */
     public function deserialize(array $data): AircraftModel
     {
         return new AircraftModel(

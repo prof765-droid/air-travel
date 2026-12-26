@@ -18,6 +18,7 @@ final class SalesRulesSerializer
         ];
     }
 
+    /** @param array{open_days: int, close_minutes: int, seat_minutes: int} $row */
     public function deserialize(array $row): SalesRules
     {
         return new SalesRules($row['open_days'], $row['close_minutes'], $row['seat_minutes']);

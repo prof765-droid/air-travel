@@ -18,7 +18,7 @@ final class Flights
     public const string ASTANA_ID = 'b0458817-2dc5-4eea-90db-f2b28eab4a44';
     public const string MOSCOW_ID = 'caf35aab-0ae2-4cfe-89f8-d8d23c55f0bb';
 
-    /** @param array<string, Money>|null $prices */
+    /** @param array<array-key, mixed>|null $prices */
     public static function july(
         ?City $to = null,
         int $durationMinutes = 90,

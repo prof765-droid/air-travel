@@ -13,6 +13,7 @@ use Doctrine\DBAL\Connection;
 use DomainException;
 use LogicException;
 use OutOfBoundsException;
+use UnexpectedValueException;
 
 final readonly class AirFlightRepository implements AirFlightRepositoryInterface
 {
@@ -33,7 +34,7 @@ final readonly class AirFlightRepository implements AirFlightRepositoryInterface
             RETURNING version
             SQL, $this->serializer->serialize($flight));
 
-        $flight->recordPersistedVersion($version);
+        $flight->recordPersistedVersion(self::readVersion($version));
     }
 
     public function get(string $id, ?int $expectedVersion = null): AirFlight
@@ -54,7 +55,7 @@ final readonly class AirFlightRepository implements AirFlightRepositoryInterface
         if ($rows === []) {
             throw new OutOfBoundsException(sprintf('Flight "%s" not found.', $id));
         }
-        if ($expectedVersion !== null && $rows[0]['version'] !== $expectedVersion) {
+        if ($expectedVersion !== null && self::readVersion($rows[0]['version']) !== $expectedVersion) {
             throw new AirFlightVersionConflict($id, $expectedVersion);
         }
 
@@ -63,7 +64,8 @@ final readonly class AirFlightRepository implements AirFlightRepositoryInterface
 
     public function save(AirFlight $flight): void
     {
-        if ($flight->version === null) {
+        $expectedVersion = $flight->version;
+        if ($expectedVersion === null) {
             throw new LogicException('Use add() to store a new flight.');
         }
 
@@ -89,10 +91,19 @@ final readonly class AirFlightRepository implements AirFlightRepositoryInterface
             SQL, $this->serializer->serialize($flight));
 
         if ($version === false) {
-            throw new AirFlightVersionConflict($flight->id, $flight->version);
+            throw new AirFlightVersionConflict($flight->id, $expectedVersion);
         }
 
-        $flight->recordPersistedVersion($version);
+        $flight->recordPersistedVersion(self::readVersion($version));
+    }
+
+    private static function readVersion(mixed $version): int
+    {
+        if (!is_int($version)) {
+            throw new UnexpectedValueException('Expected an integer flight version.');
+        }
+
+        return $version;
     }
 
     private function assertCatalogClassesHavePrices(AirFlight $flight): void
@@ -107,6 +118,9 @@ final readonly class AirFlightRepository implements AirFlightRepositoryInterface
             [$flight->model->id],
         );
         foreach ($classes as $class) {
+            if (!is_string($class)) {
+                throw new UnexpectedValueException('Expected a string service class.');
+            }
             if (!isset($flight->prices[$class])) {
                 throw new DomainException(sprintf('Укажите цену для класса «%s».', $class));
             }

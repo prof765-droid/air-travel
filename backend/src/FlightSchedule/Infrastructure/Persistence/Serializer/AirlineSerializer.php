@@ -14,6 +14,7 @@ final class AirlineSerializer
         return ['id' => $airline->id, 'name' => $airline->name];
     }
 
+    /** @param array{id: string, name: string} $row */
     public function deserialize(array $row): Airline
     {
         return new Airline($row['id'], $row['name']);

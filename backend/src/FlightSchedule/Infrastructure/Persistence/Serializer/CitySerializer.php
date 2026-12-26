@@ -14,6 +14,7 @@ final class CitySerializer
         return ['id' => $city->id, 'name' => $city->name, 'zone' => $city->zone];
     }
 
+    /** @param array{id: string, name: string, zone: string} $row */
     public function deserialize(array $row): City
     {
         return new City($row['id'], $row['name'], $row['zone']);

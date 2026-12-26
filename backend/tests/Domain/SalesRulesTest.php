@@ -32,6 +32,7 @@ final class SalesRulesTest extends TestCase
         self::assertSame('2026-07-31 19:30:00 UTC', $window->seatClosesAt->format('Y-m-d H:i:s e'));
     }
 
+    /** @param array{bool, bool, bool} $expected */
     #[DataProvider('boundaries')]
     public function testBoundary(string $time, array $expected): void
     {
@@ -46,6 +47,7 @@ final class SalesRulesTest extends TestCase
         ]);
     }
 
+    /** @return iterable<string, array{string, array{bool, bool, bool}}> */
     public static function boundaries(): iterable
     {
         yield 'one second before opening' => ['2026-07-01 17:59:59 UTC', [false, false, false]];
@@ -62,6 +64,7 @@ final class SalesRulesTest extends TestCase
         new SalesRules($openDays, $closeMinutes, $seatMinutes);
     }
 
+    /** @return iterable<string, array{int, int, int}> */
     public static function invalidIntervals(): iterable
     {
         yield 'seat selection ends a minute too early' => [30, 120, 91];

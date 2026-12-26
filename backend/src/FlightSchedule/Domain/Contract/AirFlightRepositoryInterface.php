@@ -16,17 +16,17 @@ interface AirFlightRepositoryInterface
     public function add(AirFlight $flight): void;
 
     /**
-     * @throws OutOfBoundsException If no flight has this ID.
-     * @throws AirFlightVersionConflict If the supplied version is stale.
+     * @throws OutOfBoundsException     if no flight has this ID
+     * @throws AirFlightVersionConflict if the supplied version is stale
      */
     public function get(string $id, ?int $expectedVersion = null): AirFlight;
 
     /**
      * Saves changes from edit() and changeSalesRules(). The stored route, airline and duration stay the same.
      *
-     * @throws LogicException If the flight has not been added yet.
-     * @throws DomainException If the catalog model has a class without a price.
-     * @throws AirFlightVersionConflict If the stored version has changed since the flight was read.
+     * @throws LogicException           if the flight has not been added yet
+     * @throws DomainException          if the catalog model has a class without a price
+     * @throws AirFlightVersionConflict if the stored version has changed since the flight was read
      */
     public function save(AirFlight $flight): void;
 }

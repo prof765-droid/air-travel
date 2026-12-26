@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use DomainException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use UnexpectedValueException;
 
 final class SerializerTest extends TestCase
 {
@@ -103,6 +104,7 @@ final class SerializerTest extends TestCase
         self::assertSame(['economy' => 120, 'business' => 250], json_decode($stored['prices'], true, flags: JSON_THROW_ON_ERROR));
     }
 
+    /** @return iterable<string, array{string, int, int}> */
     public static function singleClassModels(): iterable
     {
         yield 'economy only' => ['economy', 180, 120];
@@ -136,6 +138,41 @@ final class SerializerTest extends TestCase
         $this->flights()->deserialize([$row]);
     }
 
+    #[DataProvider('invalidFlightFields')]
+    public function testRejectsInvalidStoredFieldTypes(string $field, int|string $value): void
+    {
+        $row = $this->flightRow() + ['service_class' => 'economy', 'seats' => 180];
+        $row[$field] = $value;
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage($field);
+        $this->flights()->deserialize([$row]);
+    }
+
+    /** @return iterable<string, array{string, int|string}> */
+    public static function invalidFlightFields(): iterable
+    {
+        yield 'numeric city name' => ['from_name', 42];
+        yield 'string version' => ['version', '7'];
+        yield 'string capacity' => ['seats', '180'];
+        yield 'scalar prices' => ['prices', 'false'];
+        yield 'empty price list' => ['prices', '[]'];
+        yield 'price list without classes' => ['prices', '[120]'];
+        yield 'numeric class key' => ['prices', '{"0":120}'];
+        yield 'string price for an inactive class' => ['prices', '{"economy":120,"business":"250"}'];
+    }
+
+    public function testEmptyPriceObjectIsMissingTheRequiredClass(): void
+    {
+        $row = $this->flightRow() + ['service_class' => 'economy', 'seats' => 180];
+        $row['prices'] = '{}';
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('economy');
+        $this->flights()->deserialize([$row]);
+    }
+
+    /** @return array<string, int|string> */
     private function flightRow(): array
     {
         return [

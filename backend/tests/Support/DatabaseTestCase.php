@@ -24,6 +24,23 @@ abstract class DatabaseTestCase extends KernelTestCase
 
     protected static function connection(): Connection
     {
-        return self::getContainer()->get(Connection::class);
+        return self::service(Connection::class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $type
+     *
+     * @return T
+     */
+    protected static function service(string $type): object
+    {
+        $service = self::getContainer()->get($type);
+        if (!$service instanceof $type) {
+            self::fail(sprintf('Expected a service of type %s.', $type));
+        }
+
+        return $service;
     }
 }

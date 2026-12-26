@@ -10,7 +10,7 @@
 docker compose build php
 docker compose run --rm php composer install
 make db
-make test
+make check
 ```
 
 Сервис `php` использует PHP 8.4 и Composer 2. Каталог `backend/` доступен в контейнере как `/app`, поэтому путь к отдельному тесту задаётся относительно `backend/`.
@@ -29,6 +29,20 @@ make test T=tests/Integration/AirFlightRepositoryTest.php
 ```
 
 Compose передаёт `DATABASE_URL` в контейнер PHP. PostgreSQL доступен внутри сети Compose. Если хотите сменить стандартный учебный пароль, перед первым созданием тома укажите `AIR_DB_PASSWORD` в корневом `.env`. Используйте символы, безопасные для URL, например латинские буквы и цифры. Локальные значения Symfony, в том числе `APP_SECRET` для разработки, храните в `backend/.env.dev.local`.
+
+## Проверка кода
+
+PHPStan и PHP CS Fixer устанавливаются через `composer install` вместе с зависимостями для разработки. Обе утилиты проверяют `backend/src` и `backend/tests` в Docker. Команды запускайте из корня проекта.
+
+| Команда | Что делает |
+|---|---|
+| `make stan` | Запускает PHPStan на [уровне 10](backend/phpstan.neon). |
+| `make cs` | Показывает разницу с [правилами форматирования](backend/.php-cs-fixer.dist.php), оставляя исходные файлы без изменений. |
+| `make cs-fix` | Применяет исправления PHP CS Fixer к исходникам и тестам. |
+| `make test` | Запускает PHPUnit. |
+| `make check` | Последовательно запускает `stan`, `cs` и `test`. Останавливается при первой ошибке. |
+
+Для `make check` нужна тестовая база. Перед первым запуском и после изменения миграций выполните `make db`. Команды `stan`, `cs` и `cs-fix` работают без PostgreSQL.
 
 ## Запуск и остановка контейнеров
 

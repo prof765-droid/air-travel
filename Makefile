@@ -1,7 +1,18 @@
-.PHONY: test db up stop
+.PHONY: test stan cs cs-fix check db up stop
 
 test:
 	docker compose run --rm -e APP_ENV=test php vendor/bin/phpunit $(T)
+
+stan:
+	docker compose run --rm --no-deps php vendor/bin/phpstan analyse --no-progress
+
+cs:
+	docker compose run --rm --no-deps php vendor/bin/php-cs-fixer check --diff
+
+cs-fix:
+	docker compose run --rm --no-deps php vendor/bin/php-cs-fixer fix
+
+check: stan cs test
 
 db:
 	docker compose up -d --wait db

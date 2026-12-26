@@ -22,7 +22,7 @@ final class AirFlight
     /** @var array<string, Money> Includes prices for classes absent from the current model. */
     public private(set) array $prices;
 
-    /** @param array<string, Money> $prices */
+    /** @param array<array-key, mixed> $prices Each service class must have a Money value. */
     public function __construct(
         public readonly string $id,
         public readonly City $from,
@@ -71,7 +71,7 @@ final class AirFlight
         return array_intersect_key($this->prices, $this->model->capacities);
     }
 
-    /** @param array<string, Money> $prices Omitted classes keep their previous prices. */
+    /** @param array<array-key, mixed> $prices Money per service class. Omitted classes keep their previous prices. */
     public function edit(
         DateTimeImmutable $departure,
         AircraftModel $model,
@@ -102,7 +102,7 @@ final class AirFlight
         }
     }
 
-    /** @param array<string, Money> $prices */
+    /** @param array<array-key, mixed> $prices */
     private function validateAndApplyChanges(DateTimeImmutable $departure, AircraftModel $model, array $prices): void
     {
         // References in the input array could otherwise change prices after sales open.

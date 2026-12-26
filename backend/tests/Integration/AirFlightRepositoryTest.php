@@ -230,6 +230,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
             to: new City('87f9c149-d5a9-4d38-847c-3a36b599e2af', 'Алматы', 'Asia/Almaty'),
             durationMinutes: 135,
         );
+        self::assertNotNull($original->version);
         $other->recordPersistedVersion($original->version);
 
         self::repository()->save($other);
@@ -243,6 +244,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         $original = Flights::july(durationMinutes: 90);
         $this->storeFlight($original);
         $other = Flights::july(durationMinutes: 135);
+        self::assertNotNull($original->version);
         $other->recordPersistedVersion($original->version);
         $other->edit(
             new DateTimeImmutable('2026-07-31 23:00:00 UTC'),
@@ -409,11 +411,11 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
 
     private static function catalog(): CatalogRepository
     {
-        return self::getContainer()->get(CatalogRepository::class);
+        return self::service(CatalogRepository::class);
     }
 
     private static function repository(): AirFlightRepositoryInterface
     {
-        return self::getContainer()->get(AirFlightRepositoryInterface::class);
+        return self::service(AirFlightRepositoryInterface::class);
     }
 }

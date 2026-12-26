@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 
 final class AirFlightTest extends TestCase
 {
+    /** @param array<array-key, int|float> $capacities */
     #[DataProvider('invalidCapacities')]
     public function testRejectsInvalidCapacities(array $capacities): void
     {
@@ -26,6 +27,7 @@ final class AirFlightTest extends TestCase
         new AircraftModel('model', 'Boeing 737-800', $capacities);
     }
 
+    /** @return iterable<string, array{array<array-key, int|float>}> */
     public static function invalidCapacities(): iterable
     {
         yield 'no classes' => [[]];
@@ -54,6 +56,7 @@ final class AirFlightTest extends TestCase
         new Money($usd);
     }
 
+    /** @return iterable<string, array{int}> */
     public static function nonPositiveValues(): iterable
     {
         yield 'zero' => [0];
@@ -75,6 +78,7 @@ final class AirFlightTest extends TestCase
         Flights::july(durationMinutes: $minutes);
     }
 
+    /** @param array<array-key, Money|int> $prices */
     #[DataProvider('invalidPrices')]
     public function testRejectsInvalidPricesOnCreation(array $prices): void
     {
@@ -83,6 +87,7 @@ final class AirFlightTest extends TestCase
         Flights::july(prices: $prices);
     }
 
+    /** @return iterable<string, array{array<array-key, Money|int>}> */
     public static function invalidPrices(): iterable
     {
         yield 'unknown class' => [['economy' => new Money(100), 'first' => new Money(250)]];
@@ -91,6 +96,7 @@ final class AirFlightTest extends TestCase
         yield 'invalid inactive price' => [['economy' => new Money(100), 'business' => 250]];
     }
 
+    /** @param array<string, Money> $prices */
     #[DataProvider('missingEconomyPrice')]
     public function testCreationRequiresAPriceForEveryClassOnTheModel(array $prices): void
     {
@@ -99,6 +105,7 @@ final class AirFlightTest extends TestCase
         Flights::july(prices: $prices);
     }
 
+    /** @return iterable<string, array{array<string, Money>}> */
     public static function missingEconomyPrice(): iterable
     {
         yield 'no prices' => [[]];
@@ -157,6 +164,7 @@ final class AirFlightTest extends TestCase
         self::assertSame('2026-07-01 18:00:00 UTC', $flight->window()->opensAt->format('Y-m-d H:i:s e'));
     }
 
+    /** @param array<array-key, Money|int> $prices */
     #[DataProvider('invalidPrices')]
     public function testInvalidPricesLeaveTheFlightUnchanged(array $prices): void
     {
@@ -269,6 +277,7 @@ final class AirFlightTest extends TestCase
         ));
     }
 
+    /** @return iterable<string, array{string, string}> */
     public static function forbiddenEdits(): iterable
     {
         yield 'original sales open now' => ['2026-07-01 18:00:00 UTC', '2026-08-31 20:00:00 UTC'];
@@ -312,6 +321,7 @@ final class AirFlightTest extends TestCase
         ));
     }
 
+    /** @return array{string, string, array<string, int>, bool} */
     private static function snapshot(AirFlight $flight, DateTimeImmutable $now): array
     {
         return [

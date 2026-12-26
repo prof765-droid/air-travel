@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\FlightSchedule\Domain\AirFlight;
 
 use DateInterval;
+use DateInvalidOperationException;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
@@ -36,7 +37,7 @@ final readonly class SalesRules
     }
 
     /**
-     * @throws \DateInvalidOperationException
+     * @throws DateInvalidOperationException
      */
     public function createSalesWindow(DateTimeImmutable $departure): SalesWindow
     {

@@ -8,10 +8,10 @@ use DomainException;
 
 final readonly class AircraftModel
 {
-    /** @var array<string, int> */
+    /** @var non-empty-array<string, positive-int> */
     public array $capacities;
 
-    /** @param array<string, int> $capacities */
+    /** @param array<array-key, mixed> $capacities Each service class must have a positive integer seat count. */
     public function __construct(
         public string $id,
         public string $name,
