@@ -64,7 +64,7 @@ final class AirFlightTest extends TestCase
     {
         $this->expectException(DomainException::class);
 
-        Flights::july(to: new City('astana', 'Astana', 'Asia/Almaty'));
+        Flights::july(to: new City(Flights::ASTANA_ID, 'г. Астана', 'Asia/Almaty'));
     }
 
     #[DataProvider('nonPositiveValues')]
@@ -85,10 +85,68 @@ final class AirFlightTest extends TestCase
 
     public static function invalidPrices(): iterable
     {
-        yield 'missing price' => [[]];
-        yield 'extra class' => [['economy' => new Money(100), 'business' => new Money(250)]];
-        yield 'wrong class' => [['business' => new Money(250)]];
+        yield 'unknown class' => [['economy' => new Money(100), 'first' => new Money(250)]];
+        yield 'numeric key' => [['economy' => new Money(100), new Money(250)]];
         yield 'raw amount' => [['economy' => 100]];
+        yield 'invalid inactive price' => [['economy' => new Money(100), 'business' => 250]];
+    }
+
+    #[DataProvider('missingEconomyPrice')]
+    public function testCreationRequiresAPriceForEveryClassOnTheModel(array $prices): void
+    {
+        $this->expectException(DomainException::class);
+
+        Flights::july(prices: $prices);
+    }
+
+    public static function missingEconomyPrice(): iterable
+    {
+        yield 'no prices' => [[]];
+        yield 'only business' => [['business' => new Money(250)]];
+    }
+
+    public function testFlightKeepsPricesWhenTheModelChanges(): void
+    {
+        $prices = ['economy' => new Money(120), 'business' => new Money(250)];
+        $flight = Flights::july(prices: $prices);
+        $now = new DateTimeImmutable('2026-07-01 17:30:00 UTC');
+
+        self::assertSame($prices, $flight->prices);
+        self::assertSame(['economy' => $prices['economy']], $flight->pricesForCurrentAircraftModel());
+
+        $flight->edit($flight->departure, Flights::businessOnlyModel(), [], $now);
+        self::assertSame(['business' => $prices['business']], $flight->pricesForCurrentAircraftModel());
+
+        $flight->edit($flight->departure, Flights::twoClassModel(), [], $now);
+        self::assertSame($prices, $flight->pricesForCurrentAircraftModel());
+    }
+
+    public function testUpdatingOnePricePreservesTheOtherClassAndCopiesTheInputValue(): void
+    {
+        $business = new Money(250);
+        $flight = Flights::july(prices: ['economy' => new Money(120), 'business' => &$business]);
+        $business = new Money(300);
+        $flight->edit(
+            $flight->departure,
+            $flight->model,
+            ['economy' => new Money(140)],
+            new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
+        );
+
+        self::assertSame(140, $flight->prices['economy']->usd);
+        self::assertSame(250, $flight->prices['business']->usd);
+    }
+
+    public function testCannotReplaceOnlyTheModelAtSalesOpening(): void
+    {
+        $flight = Flights::july(prices: ['economy' => new Money(120), 'business' => new Money(250)]);
+
+        self::assertRejectedWithoutChanges($flight, fn () => $flight->edit(
+            $flight->departure,
+            Flights::businessOnlyModel(),
+            [],
+            $flight->window()->opensAt,
+        ));
     }
 
     public function testArrivalUsesTheFlightDuration(): void
@@ -108,19 +166,19 @@ final class AirFlightTest extends TestCase
 
         self::assertRejectedWithoutChanges(
             $flight,
-            fn () => $flight->revise($departure, $flight->model, $prices, $now),
+            fn () => $flight->edit($departure, $flight->model, $prices, $now),
         );
     }
 
-    public function testCanReviseAgainBeforeOpening(): void
+    public function testCanEditAgainBeforeOpening(): void
     {
         $flight = Flights::july();
         $beforeOpening = new DateTimeImmutable('2026-07-01 17:59:59 UTC');
         $originalOpening = new DateTimeImmutable('2026-07-01 18:00:00 UTC');
         $later = new DateTimeImmutable('2026-07-31 20:00:00 UTC');
 
-        $flight->revise($later, $flight->model, $flight->prices, $beforeOpening);
-        $flight->revise($later, $flight->model, ['economy' => new Money(120)], $originalOpening);
+        $flight->edit($later, $flight->model, $flight->prices, $beforeOpening);
+        $flight->edit($later, $flight->model, ['economy' => new Money(120)], $originalOpening);
 
         self::assertSame(['20:00', '21:30', ['economy' => 120], false], self::snapshot($flight, $originalOpening));
     }
@@ -131,7 +189,7 @@ final class AirFlightTest extends TestCase
         $now = new DateTimeImmutable('2026-07-01 17:30:00 UTC');
         $departure = new DateTimeImmutable('2026-07-31 17:00:00 UTC');
         $price = new Money(120);
-        $flight->revise($departure, $flight->model, ['economy' => &$price], $now);
+        $flight->edit($departure, $flight->model, ['economy' => &$price], $now);
 
         $price = new Money(130);
 
@@ -144,7 +202,7 @@ final class AirFlightTest extends TestCase
         $now = new DateTimeImmutable('2026-07-01 17:30:00 UTC');
         $departure = new DateTimeImmutable('2026-07-02 00:30:01+05:00');
 
-        $flight->revise($departure, $flight->model, $flight->prices, $now);
+        $flight->edit($departure, $flight->model, $flight->prices, $now);
 
         self::assertSame('2026-07-01 19:30:01 UTC', $flight->departure->format('Y-m-d H:i:s e'));
         self::assertSame('2026-07-01 21:00:01 UTC', $flight->arrival()->format('Y-m-d H:i:s e'));
@@ -162,14 +220,14 @@ final class AirFlightTest extends TestCase
 
         self::assertRejectedWithoutChanges(
             $flight,
-            fn () => $flight->revise($departure, $twoClassModel, $prices, $now),
+            fn () => $flight->edit($departure, $twoClassModel, $prices, $now),
         );
 
         self::assertSame($originalModel, $flight->model);
         self::assertSame(['18:00', '19:30', ['economy' => 100], false], self::snapshot($flight, $now));
 
         $prices['business'] = new Money(250);
-        $flight->revise($departure, $twoClassModel, $prices, $now);
+        $flight->edit($departure, $twoClassModel, $prices, $now);
         self::assertSame($twoClassModel, $flight->model);
     }
 
@@ -181,7 +239,7 @@ final class AirFlightTest extends TestCase
         $departure = new DateTimeImmutable('2026-07-31 17:00:00 UTC');
         $prices = ['economy' => new Money(120), 'business' => new Money(250)];
 
-        $flight->revise($departure, $twoClassModel, $prices, $now);
+        $flight->edit($departure, $twoClassModel, $prices, $now);
 
         self::assertSame($twoClassModel, $flight->model);
         self::assertSame(
@@ -192,18 +250,18 @@ final class AirFlightTest extends TestCase
         $prices['economy'] = new Money(130);
         self::assertRejectedWithoutChanges(
             $flight,
-            fn () => $flight->revise($departure, $twoClassModel, $prices, $now),
+            fn () => $flight->edit($departure, $twoClassModel, $prices, $now),
         );
     }
 
-    #[DataProvider('forbiddenRevisions')]
-    public function testForbiddenRevision(string $now, string $departure): void
+    #[DataProvider('forbiddenEdits')]
+    public function testForbiddenEdit(string $now, string $departure): void
     {
         $flight = Flights::july();
         $model = Flights::twoClassModel();
         $prices = ['economy' => new Money(120), 'business' => new Money(250)];
 
-        self::assertRejectedWithoutChanges($flight, fn () => $flight->revise(
+        self::assertRejectedWithoutChanges($flight, fn () => $flight->edit(
             new DateTimeImmutable($departure),
             $model,
             $prices,
@@ -211,7 +269,7 @@ final class AirFlightTest extends TestCase
         ));
     }
 
-    public static function forbiddenRevisions(): iterable
+    public static function forbiddenEdits(): iterable
     {
         yield 'original sales open now' => ['2026-07-01 18:00:00 UTC', '2026-08-31 20:00:00 UTC'];
         yield 'original sales already closed' => ['2026-07-31 16:01:00 UTC', '2026-08-31 20:00:00 UTC'];

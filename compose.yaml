@@ -3,5 +3,24 @@ services:
     build: ./docker/php
     init: true
     command: ["sleep", "infinity"]
+    environment:
+      DATABASE_URL: "postgresql://air:${AIR_DB_PASSWORD:-air}@db:5432/air?serverVersion=17&charset=utf8"
     volumes:
       - ./backend:/app
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: air
+      POSTGRES_USER: air
+      POSTGRES_PASSWORD: ${AIR_DB_PASSWORD:-air}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "air", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres_data:

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schema.json
+doctrine:
+    dbal:
+        url: '%env(DATABASE_URL)%'
+
+when@test:
+    doctrine:
+        dbal:
+            dbname_suffix: '_test'

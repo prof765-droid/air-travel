@@ -18,6 +18,15 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
+        exclude: '../src/FlightSchedule/Domain/'
 
-    # add more service definitions when explicit configuration is needed
-    # please note that last definitions always *replace* previous ones
+    App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface: '@App\FlightSchedule\Infrastructure\Persistence\Repository\AirFlightRepository'
+
+when@test:
+    services:
+        test.flight_repository:
+            alias: App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface
+            public: true
+        test.catalog_repository:
+            alias: App\FlightSchedule\Infrastructure\Persistence\Repository\CatalogRepository
+            public: true

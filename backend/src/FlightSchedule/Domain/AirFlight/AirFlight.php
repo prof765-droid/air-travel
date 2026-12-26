@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\FlightSchedule\Domain\AirFlight;
 
 use App\FlightSchedule\Domain\AircraftModel\AircraftModel;
+use App\FlightSchedule\Domain\AircraftModel\ServiceClass;
 use App\FlightSchedule\Domain\Airline\Airline;
 use App\FlightSchedule\Domain\City\City;
 use DateInterval;
@@ -14,10 +15,11 @@ use DomainException;
 
 final class AirFlight
 {
+    public private(set) ?int $version = null;
     public private(set) AircraftModel $model;
     public private(set) DateTimeImmutable $departure;
 
-    /** @var array<string, Money> */
+    /** @var array<string, Money> Includes prices for classes absent from the current model. */
     public private(set) array $prices;
 
     /** @param array<string, Money> $prices */
@@ -40,7 +42,17 @@ final class AirFlight
             throw new DomainException('Длительность перелёта должна быть больше нуля.');
         }
 
-        $this->applyChanges($departure, $model, $prices);
+        $this->validateAndApplyChanges($departure, $model, $prices);
+    }
+
+    /** @internal Only the persistence layer can confirm the version of a stored flight. */
+    public function recordPersistedVersion(int $version): void
+    {
+        if ($version < 1) {
+            throw new DomainException('Версия рейса должна быть положительной.');
+        }
+
+        $this->version = $version;
     }
 
     public function arrival(): DateTimeImmutable
@@ -53,8 +65,14 @@ final class AirFlight
         return $this->rules->createSalesWindow($this->departure);
     }
 
-    /** @param array<string, Money> $prices */
-    public function revise(
+    /** @return array<string, Money> */
+    public function pricesForCurrentAircraftModel(): array
+    {
+        return array_intersect_key($this->prices, $this->model->capacities);
+    }
+
+    /** @param array<string, Money> $prices Omitted classes keep their previous prices. */
+    public function edit(
         DateTimeImmutable $departure,
         AircraftModel $model,
         array $prices,
@@ -67,7 +85,7 @@ final class AirFlight
             throw new DomainException('По новому времени вылета продажи уже закрыты.');
         }
 
-        $this->applyChanges($departure, $model, $prices);
+        $this->validateAndApplyChanges($departure, $model, $prices + $this->prices);
     }
 
     public function changeSalesRules(SalesRules $rules, DateTimeImmutable $now): void
@@ -85,21 +103,25 @@ final class AirFlight
     }
 
     /** @param array<string, Money> $prices */
-    private function applyChanges(DateTimeImmutable $departure, AircraftModel $model, array $prices): void
+    private function validateAndApplyChanges(DateTimeImmutable $departure, AircraftModel $model, array $prices): void
     {
-        if (array_diff_key($prices, $model->capacities) !== []) {
-            throw new DomainException('Указана цена для класса, которого нет у выбранной модели.');
-        }
-
         // References in the input array could otherwise change prices after sales open.
         $validatedPrices = [];
-        foreach (array_keys($model->capacities) as $class) {
-            $price = $prices[$class] ?? null;
+        foreach ($prices as $class => $price) {
+            if (!is_string($class) || ServiceClass::tryFrom($class) === null) {
+                throw new DomainException('Неизвестный класс обслуживания.');
+            }
+
             if (!$price instanceof Money) {
                 throw new DomainException(sprintf('Укажите цену для класса «%s».', $class));
             }
 
             $validatedPrices[$class] = $price;
+        }
+
+        $missingClass = array_key_first(array_diff_key($model->capacities, $validatedPrices));
+        if ($missingClass !== null) {
+            throw new DomainException(sprintf('Укажите цену для класса «%s».', $missingClass));
         }
 
         $this->departure = $departure->setTimezone(new DateTimeZone('UTC'));
