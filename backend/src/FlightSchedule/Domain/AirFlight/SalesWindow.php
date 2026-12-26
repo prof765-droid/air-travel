@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\FlightSchedule\Domain\Flight;
+namespace App\FlightSchedule\Domain\AirFlight;
 
 use DateTimeImmutable;
 
