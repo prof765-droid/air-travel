@@ -25,7 +25,7 @@ final class SerializerTest extends TestCase
         $flight = Flights::july();
         $cities = new CitySerializer();
         $airlines = new AirlineSerializer();
-        $city = ['id' => Flights::ASTANA_ID, 'name' => 'Астана', 'zone' => 'Asia/Almaty'];
+        $city = ['id' => Flights::BELGRADE_ID, 'name' => 'Белград', 'zone' => 'Europe/Belgrade'];
         $airline = ['id' => $flight->airline->id, 'name' => 'Перевозчик А'];
 
         self::assertSame($city, $cities->serialize($flight->from));
@@ -74,7 +74,7 @@ final class SerializerTest extends TestCase
         $flight = Flights::july();
         $model = Flights::twoClassModel();
         $flight->edit(
-            new DateTimeImmutable('2026-08-01 01:00:35+05:00'),
+            new DateTimeImmutable('2026-08-01 01:00:35+02:00'),
             $model,
             ['economy' => new Money(120), 'business' => new Money(250)],
             new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
@@ -82,12 +82,12 @@ final class SerializerTest extends TestCase
 
         $row = $this->flights()->serialize($flight);
         self::assertSame($flight->id, $row['id']);
-        self::assertSame(Flights::ASTANA_ID, $row['from_id']);
+        self::assertSame(Flights::BELGRADE_ID, $row['from_id']);
         self::assertSame(Flights::MOSCOW_ID, $row['to_id']);
         self::assertSame($flight->airline->id, $row['airline_id']);
         self::assertSame($model->id, $row['model_id']);
-        self::assertSame('2026-07-31 20:00:35', $row['departure_at']);
-        self::assertSame('2026-07-31 21:30:35', $row['arrival_at']);
+        self::assertSame('2026-07-31 23:00:35', $row['departure_at']);
+        self::assertSame('2026-08-01 00:30:35', $row['arrival_at']);
         self::assertSame(['economy' => 120, 'business' => 250], json_decode($row['prices'], true, flags: JSON_THROW_ON_ERROR));
         self::assertSame([30, 120, 90], [$row['open_days'], $row['close_minutes'], $row['seat_minutes']]);
     }
@@ -178,7 +178,7 @@ final class SerializerTest extends TestCase
         return [
             'id' => '42cbb671-f5f2-42b6-8a6a-447cb38bf32b',
             'version' => 7,
-            'from_id' => Flights::ASTANA_ID, 'from_name' => 'Астана', 'from_zone' => 'Asia/Almaty',
+            'from_id' => Flights::BELGRADE_ID, 'from_name' => 'Белград', 'from_zone' => 'Europe/Belgrade',
             'to_id' => Flights::MOSCOW_ID, 'to_name' => 'Москва', 'to_zone' => 'Europe/Moscow',
             'airline_id' => '4570dc89-7045-40b2-8c69-20d8333b2e82', 'airline_name' => 'Перевозчик А',
             'model_id' => 'a43e79bd-d9bc-4c16-9efe-0a0d246c0523', 'model_name' => 'Boeing 737-800 №2',

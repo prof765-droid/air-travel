@@ -51,7 +51,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         self::assertSame(2, $reloaded->version);
         self::assertEquals($original->from, $reloaded->from);
         self::assertEquals($original->to, $reloaded->to);
-        self::assertSame('Астана', $reloaded->from->name);
+        self::assertSame('Белград', $reloaded->from->name);
         self::assertSame('Москва', $reloaded->to->name);
         self::assertEquals($original->airline, $reloaded->airline);
         self::assertEquals($original->rules, $reloaded->rules);
@@ -66,7 +66,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
 
     public function testCityRequiresAVersionFourUuid(): void
     {
-        $city = new City('b0458817-2dc5-7eea-90db-f2b28eab4a44', 'Астана', 'Asia/Almaty');
+        $city = new City('b0458817-2dc5-7eea-90db-f2b28eab4a44', 'Белград', 'Europe/Belgrade');
 
         try {
             self::catalog()->addCity($city);

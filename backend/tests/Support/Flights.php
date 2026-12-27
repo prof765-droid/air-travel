@@ -15,7 +15,7 @@ use DateTimeImmutable;
 
 final class Flights
 {
-    public const string ASTANA_ID = 'b0458817-2dc5-4eea-90db-f2b28eab4a44';
+    public const string BELGRADE_ID = 'a1b6d7fb-3ebf-494c-886c-c549718c7975';
     public const string MOSCOW_ID = 'caf35aab-0ae2-4cfe-89f8-d8d23c55f0bb';
 
     /** @param array<array-key, mixed>|null $prices */
@@ -26,7 +26,7 @@ final class Flights
     ): AirFlight {
         return new AirFlight(
             id: '42cbb671-f5f2-42b6-8a6a-447cb38bf32b',
-            from: new City(self::ASTANA_ID, 'Астана', 'Asia/Almaty'),
+            from: new City(self::BELGRADE_ID, 'Белград', 'Europe/Belgrade'),
             to: $to ?? new City(self::MOSCOW_ID, 'Москва', 'Europe/Moscow'),
             airline: new Airline('4570dc89-7045-40b2-8c69-20d8333b2e82', 'Перевозчик А'),
             model: new AircraftModel(

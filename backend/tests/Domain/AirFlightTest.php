@@ -67,7 +67,7 @@ final class AirFlightTest extends TestCase
     {
         $this->expectException(DomainException::class);
 
-        Flights::july(to: new City(Flights::ASTANA_ID, 'г. Астана', 'Asia/Almaty'));
+        Flights::july(to: new City(Flights::BELGRADE_ID, 'г. Белград', 'Europe/Belgrade'));
     }
 
     #[DataProvider('nonPositiveValues')]
@@ -208,7 +208,7 @@ final class AirFlightTest extends TestCase
     {
         $flight = Flights::july();
         $now = new DateTimeImmutable('2026-07-01 17:30:00 UTC');
-        $departure = new DateTimeImmutable('2026-07-02 00:30:01+05:00');
+        $departure = new DateTimeImmutable('2026-07-01 21:30:01+02:00');
 
         $flight->edit($departure, $flight->model, $flight->prices, $now);
 
