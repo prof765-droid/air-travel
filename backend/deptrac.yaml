@@ -1,0 +1,28 @@
+deptrac:
+    paths: [./src]
+
+    layers:
+        - name: Domain
+          collectors: [{ type: directory, value: src/FlightSchedule/Domain/.* }]
+        - name: Application
+          collectors: [{ type: directory, value: src/FlightSchedule/Application/.* }]
+        - name: Infrastructure
+          collectors: [{ type: directory, value: src/FlightSchedule/Infrastructure/.* }]
+        - name: UI
+          collectors: [{ type: directory, value: src/FlightSchedule/UI/.* }]
+        - name: Kernel
+          collectors: [{ type: classLike, value: '^App\\Kernel$' }]
+
+        - name: Symfony
+          collectors: [{ type: classLike, value: '^Symfony\\' }]
+        - name: Doctrine
+          collectors: [{ type: classLike, value: '^Doctrine\\' }]
+        - name: PsrClock
+          collectors: [{ type: classLike, value: '^Psr\\Clock\\' }]
+
+    ruleset:
+        Domain: []
+        Application: [Domain, PsrClock]
+        Infrastructure: [Domain, Application, Doctrine, Symfony]
+        UI: [Domain, Application, Symfony]
+        Kernel: [Symfony]

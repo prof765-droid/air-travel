@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Domain;
 
-use App\FlightSchedule\Domain\AirFlight\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\SalesRules;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;

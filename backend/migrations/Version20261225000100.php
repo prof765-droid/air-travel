@@ -64,7 +64,6 @@ final class Version20261225000100 extends AbstractMigration
                 open_days INT NOT NULL,
                 close_minutes INT NOT NULL,
                 seat_minutes INT NOT NULL,
-                version INT NOT NULL DEFAULT 1,
                 CHECK (from_id <> to_id),
                 CHECK (arrival_at > departure_at),
                 CHECK (EXTRACT(SECOND FROM arrival_at - departure_at) = 0)

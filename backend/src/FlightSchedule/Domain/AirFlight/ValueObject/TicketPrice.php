@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\FlightSchedule\Domain\AirFlight;
+namespace App\FlightSchedule\Domain\AirFlight\ValueObject;
 
 use DomainException;
 
-final readonly class Money
+final readonly class TicketPrice
 {
     public function __construct(public int $usd)
     {

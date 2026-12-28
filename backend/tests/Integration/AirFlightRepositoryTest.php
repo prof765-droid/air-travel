@@ -6,12 +6,12 @@ namespace App\Tests\Integration;
 
 use App\FlightSchedule\Domain\AircraftModel\AircraftModel;
 use App\FlightSchedule\Domain\AirFlight\AirFlight;
-use App\FlightSchedule\Domain\AirFlight\Money;
-use App\FlightSchedule\Domain\AirFlight\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\Repository\AirFlightRepositoryInterface;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\TicketPrice;
 use App\FlightSchedule\Domain\City\City;
-use App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface;
-use App\FlightSchedule\Domain\Exception\AirFlightVersionConflict;
-use App\FlightSchedule\Infrastructure\Persistence\Repository\CatalogRepository;
+use App\FlightSchedule\Domain\City\Repository\CityRepositoryInterface;
+use App\FlightSchedule\Infrastructure\Fixtures\FixturesLoader;
 use App\Tests\Support\DatabaseTestCase;
 use App\Tests\Support\Flights;
 use DateTimeImmutable;
@@ -19,36 +19,61 @@ use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use DomainException;
-use LogicException;
 use OutOfBoundsException;
 
 final class AirFlightRepositoryTest extends DatabaseTestCase
 {
+    public function testFindByRouteRestoresTheWholeFlightOnlyOnceInsideTheUtcInterval(): void
+    {
+        $flight = Flights::july();
+        $flight->edit($flight->departure, Flights::twoClassModel(), ['business' => new TicketPrice(250)], new DateTimeImmutable('2026-06-01 UTC'));
+        $this->storeFlight($flight);
+        $repository = self::repository();
+        $start = new DateTimeImmutable('2026-07-31 18:00 UTC');
+        $end = new DateTimeImmutable('2026-08-01 18:00 UTC');
+
+        $found = $repository->findByRoute($flight->from, $flight->to, $start, $end);
+
+        self::assertEquals([$repository->get($flight->id)], $found);
+        self::assertCount(2, $found[0]->aircraftModel->capacities);
+        self::assertSame([], $repository->findByRoute($flight->to, $flight->from, $start, $end));
+        self::assertSame([], $repository->findByRoute($flight->from, $flight->to, $start->modify('-1 day'), $start));
+    }
+
+    public function testFindByRoutePreservesFractionalSecondsAtBothBoundaries(): void
+    {
+        $flight = Flights::july();
+        $this->storeFlight($flight);
+        $repository = self::repository();
+        $boundary = new DateTimeImmutable('2026-07-31 20:00:00.000001+02:00');
+
+        $before = $repository->findByRoute($flight->from, $flight->to, $boundary->modify('-1 second'), $boundary);
+        $after = $repository->findByRoute($flight->from, $flight->to, $boundary, $boundary->modify('+1 second'));
+
+        self::assertSame([[$flight->id], []], [array_column($before, 'id'), array_column($after, 'id')]);
+    }
+
     public function testRoundTrip(): void
     {
         $original = Flights::july();
         $newModel = Flights::twoClassModel();
         $this->storeFlight($original, $newModel);
-        $db = self::connection();
-        self::assertSame(1, $db->fetchOne('SELECT version FROM air_flight'));
 
-        $db->transactional(function () use ($original, $newModel): void {
-            $flight = self::repository()->get($original->id, 1);
+        self::connection()->transactional(function () use ($original, $newModel): void {
+            $flight = self::repository()->get($original->id);
             self::assertEquals($original, $flight);
             $flight->edit(
                 departure: new DateTimeImmutable('2026-07-31 20:00:00 UTC'),
-                model: $newModel,
-                prices: ['economy' => new Money(120), 'business' => new Money(250)],
+                aircraftModel: $newModel,
+                prices: ['economy' => new TicketPrice(120), 'business' => new TicketPrice(250)],
                 now: new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
             );
             self::repository()->save($flight);
-            self::assertSame(2, $flight->version);
         });
 
         self::bootKernel();
         $reloaded = self::repository()->get($original->id);
         self::assertSame($original->id, $reloaded->id);
-        self::assertSame(2, $reloaded->version);
         self::assertEquals($original->from, $reloaded->from);
         self::assertEquals($original->to, $reloaded->to);
         self::assertSame('Белград', $reloaded->from->name);
@@ -57,10 +82,9 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         self::assertEquals($original->rules, $reloaded->rules);
         self::assertSame('2026-07-31 20:00:00 UTC', $reloaded->departure->format('Y-m-d H:i:s e'));
         self::assertSame('2026-07-31 21:30:00 UTC', $reloaded->arrival()->format('Y-m-d H:i:s e'));
-        self::assertEquals($newModel, $reloaded->model);
-        self::assertEquals(['economy' => new Money(120), 'business' => new Money(250)], $reloaded->prices);
+        self::assertEquals($newModel, $reloaded->aircraftModel);
+        self::assertEquals(['economy' => new TicketPrice(120), 'business' => new TicketPrice(250)], $reloaded->prices);
         self::assertSame(1, self::connection()->fetchOne('SELECT COUNT(*) FROM air_flight'));
-        self::assertSame(2, self::connection()->fetchOne('SELECT version FROM air_flight'));
         self::assertSame(14, self::connection()->fetchOne('SELECT open_days FROM sales_policy WHERE id = 1'));
     }
 
@@ -69,7 +93,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         $city = new City('b0458817-2dc5-7eea-90db-f2b28eab4a44', 'Белград', 'Europe/Belgrade');
 
         try {
-            self::catalog()->addCity($city);
+            self::service(CityRepositoryInterface::class)->add($city);
             self::fail('The city table must reject a version 7 UUID.');
         } catch (DriverException $error) {
             self::assertSame('23514', $error->getSQLState());
@@ -79,10 +103,10 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
     public function testModelReplacementsKeepBothPricesAcrossReloads(): void
     {
         $flight = Flights::july();
-        $economyOnly = $flight->model;
+        $economyOnly = $flight->aircraftModel;
         $businessOnly = Flights::businessOnlyModel();
         $both = Flights::twoClassModel();
-        $prices = ['economy' => new Money(120), 'business' => new Money(250)];
+        $prices = ['economy' => new TicketPrice(120), 'business' => new TicketPrice(250)];
         $now = new DateTimeImmutable('2026-07-01 17:30:00 UTC');
         $flight->edit($flight->departure, $both, $prices, $now);
         $this->storeFlight($flight, $economyOnly, $businessOnly);
@@ -96,8 +120,8 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
             self::repository()->save($flight);
 
             self::bootKernel();
-            $flight = self::repository()->get($flight->id, $flight->version);
-            self::assertEquals($model, $flight->model);
+            $flight = self::repository()->get($flight->id);
+            self::assertEquals($model, $flight->aircraftModel);
             self::assertEquals($prices, $flight->prices);
             self::assertEquals($available, $flight->pricesForCurrentAircraftModel());
         }
@@ -106,45 +130,44 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
     public function testCatalogLayoutLimitsAvailablePricesWithoutLosingTheOtherPrice(): void
     {
         $flight = Flights::july();
-        $catalogModel = $flight->model;
+        $catalogModel = $flight->aircraftModel;
         $this->storeCatalog($flight, $catalogModel);
         $flight->edit(
             $flight->departure,
             new AircraftModel($catalogModel->id, $catalogModel->name, Flights::twoClassModel()->capacities),
-            ['business' => new Money(250)],
+            ['business' => new TicketPrice(250)],
             new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
         );
 
         self::repository()->add($flight);
         self::bootKernel();
-        $reloaded = self::repository()->get($flight->id, 1);
+        $reloaded = self::repository()->get($flight->id);
 
-        self::assertEquals($catalogModel, $reloaded->model);
-        self::assertEquals(['economy' => new Money(100)], $reloaded->pricesForCurrentAircraftModel());
+        self::assertEquals($catalogModel, $reloaded->aircraftModel);
+        self::assertEquals(['economy' => new TicketPrice(100)], $reloaded->pricesForCurrentAircraftModel());
         self::assertSame(250, $reloaded->prices['business']->usd);
     }
 
     public function testAddRequiresPricesForTheClassesInTheCatalog(): void
     {
         $flight = Flights::july();
-        $model = new AircraftModel($flight->model->id, $flight->model->name, Flights::twoClassModel()->capacities);
+        $model = new AircraftModel($flight->aircraftModel->id, $flight->aircraftModel->name, Flights::twoClassModel()->capacities);
         $this->storeCatalog($flight, $model);
 
         try {
             self::repository()->add($flight);
             self::fail('A missing business price must prevent the insert.');
         } catch (DomainException) {
-            self::assertNull($flight->version);
             self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM air_flight'));
         }
     }
 
-    public function testSaveKeepsThePreviousVersionIfACatalogClassHasNoPrice(): void
+    public function testSaveLeavesTheFlightUnchangedIfACatalogClassHasNoPrice(): void
     {
         $flight = Flights::july();
         $both = Flights::twoClassModel();
         $this->storeFlight($flight, $both);
-        $original = self::repository()->get($flight->id, 1);
+        $original = self::repository()->get($flight->id);
         $flight->edit(
             $flight->departure,
             new AircraftModel($both->id, $both->name, ['economy' => 150]),
@@ -156,19 +179,18 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
             self::repository()->save($flight);
             self::fail('A missing business price must prevent the update.');
         } catch (DomainException) {
-            self::assertSame(1, $flight->version);
-            self::assertEquals($original, self::repository()->get($flight->id, 1));
+            self::assertEquals($original, self::repository()->get($flight->id));
         }
     }
 
-    public function testChangingOnlyTheOrderOfClassesKeepsTheVersion(): void
+    public function testReorderingServiceClassesKeepsTheirPrices(): void
     {
         $flight = Flights::july();
         $model = Flights::twoClassModel();
         $flight->edit(
             $flight->departure,
             $model,
-            ['economy' => new Money(120), 'business' => new Money(250)],
+            ['economy' => new TicketPrice(120), 'business' => new TicketPrice(250)],
             new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
         );
         $this->storeFlight($flight);
@@ -181,48 +203,43 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
 
         self::repository()->save($flight);
 
-        self::assertSame(1, $flight->version);
-        self::assertSame(1, self::connection()->fetchOne('SELECT version FROM air_flight'));
-        self::assertEquals($model, self::repository()->get($flight->id, 1)->model);
+        $stored = self::repository()->get($flight->id);
+        self::assertEquals($model, $stored->aircraftModel);
+        self::assertSame(120, $stored->prices['economy']->usd);
+        self::assertSame(250, $stored->prices['business']->usd);
     }
 
     public function testTheSameFlightCanBeSavedAgainWithoutReloading(): void
     {
         $flight = Flights::july();
-        self::assertNull($flight->version);
         $this->storeFlight($flight);
-        self::assertSame(1, $flight->version);
 
         $this->changePrice($flight, 120);
-        self::assertSame(1, $flight->version);
         self::repository()->save($flight);
-        self::assertSame(2, $flight->version);
+        self::assertSame(120, self::repository()->get($flight->id)->prices['economy']->usd);
 
         self::repository()->save($flight);
-        self::assertSame(2, $flight->version);
+        self::assertEquals($flight, self::repository()->get($flight->id));
 
         $this->changePrice($flight, 130);
         self::repository()->save($flight);
-        self::assertSame(3, $flight->version);
         self::assertEquals($flight, self::repository()->get($flight->id));
     }
 
-    public function testANewObjectWithTheSameIdCannotOverwriteAFlight(): void
+    public function testSaveDoesNotInsertAnUnknownFlight(): void
     {
-        $original = Flights::july();
-        $this->storeFlight($original);
-        $other = Flights::july(durationMinutes: 135);
+        $flight = Flights::july();
+        $this->storeCatalog($flight, $flight->aircraftModel);
 
         try {
-            self::repository()->save($other);
-            self::fail('A new object cannot update an existing flight.');
-        } catch (LogicException) {
-            self::assertNull($other->version);
-            self::assertEquals($original, self::repository()->get($original->id));
+            self::repository()->save($flight);
+            self::fail('Saving an unknown flight must fail.');
+        } catch (OutOfBoundsException) {
+            self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM air_flight'));
         }
     }
 
-    public function testDifferencesInReadOnlyFieldsDoNotChangeTheStoredFlightOrItsVersion(): void
+    public function testSavePreservesTheStoredRouteAndDuration(): void
     {
         $original = Flights::july();
         $this->storeFlight($original);
@@ -230,13 +247,10 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
             to: new City('87f9c149-d5a9-4d38-847c-3a36b599e2af', 'Алматы', 'Asia/Almaty'),
             durationMinutes: 135,
         );
-        self::assertNotNull($original->version);
-        $other->recordPersistedVersion($original->version);
 
         self::repository()->save($other);
 
         self::assertEquals($original, self::repository()->get($original->id));
-        self::assertSame($original->version, $other->version);
     }
 
     public function testMovingDepartureUsesTheDurationStoredInTheDatabase(): void
@@ -244,11 +258,9 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         $original = Flights::july(durationMinutes: 90);
         $this->storeFlight($original);
         $other = Flights::july(durationMinutes: 135);
-        self::assertNotNull($original->version);
-        $other->recordPersistedVersion($original->version);
         $other->edit(
             new DateTimeImmutable('2026-07-31 23:00:00 UTC'),
-            $other->model,
+            $other->aircraftModel,
             [],
             new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
         );
@@ -258,39 +270,22 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         $stored = self::repository()->get($original->id);
         self::assertSame(90, $stored->durationMinutes);
         self::assertSame('2026-08-01 00:30:00 UTC', $stored->arrival()->format('Y-m-d H:i:s e'));
-        self::assertSame(2, $stored->version);
     }
 
-    public function testPriceChangeInvalidatesThePreviousVersion(): void
-    {
-        $flight = Flights::july();
-        $this->storeFlight($flight);
-        $this->changePrice($flight, 120);
-        self::repository()->save($flight);
-
-        self::assertSame(120, self::repository()->get($flight->id, 2)->prices['economy']->usd);
-        $this->expectException(AirFlightVersionConflict::class);
-        self::repository()->get($flight->id, 1);
-    }
-
-    public function testSaveChecksTheVersionEvenAfterASuccessfulRead(): void
+    public function testLastSaveWinsWhenTwoCopiesChangeThePrice(): void
     {
         $original = Flights::july();
         $this->storeFlight($original);
-        $first = self::repository()->get($original->id, 1);
-        $second = self::repository()->get($original->id, 1);
+        $first = self::repository()->get($original->id);
+        $second = self::repository()->get($original->id);
         $this->changePrice($first, 120);
         $this->changePrice($second, 130);
-        self::repository()->save($first);
 
-        try {
-            self::repository()->save($second);
-            self::fail('A stale update must fail.');
-        } catch (AirFlightVersionConflict) {
-            self::assertSame(2, $first->version);
-            self::assertSame(1, $second->version);
-            self::assertSame(120, self::repository()->get($original->id, 2)->prices['economy']->usd);
-        }
+        self::repository()->save($first);
+        self::assertSame(120, self::repository()->get($original->id)->prices['economy']->usd);
+
+        self::repository()->save($second);
+        self::assertSame(130, self::repository()->get($original->id)->prices['economy']->usd);
     }
 
     public function testDuplicateIdRollsBackAnEarlierUpdateInTheSameTransaction(): void
@@ -303,14 +298,13 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         try {
             self::connection()->transactional(function () use ($flight, $duplicate): void {
                 self::repository()->save($flight);
-                self::assertSame(120, self::repository()->get($flight->id, 2)->prices['economy']->usd);
+                self::assertSame(120, self::repository()->get($flight->id)->prices['economy']->usd);
                 self::repository()->add($duplicate);
             });
             self::fail('A duplicate flight ID must fail.');
         } catch (UniqueConstraintViolationException) {
-            self::assertNull($duplicate->version);
             self::bootKernel();
-            self::assertSame(100, self::repository()->get($flight->id, 1)->prices['economy']->usd);
+            self::assertSame(100, self::repository()->get($flight->id)->prices['economy']->usd);
         }
     }
 
@@ -323,7 +317,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
 
         self::assertSame(2, $db->fetchOne('SELECT COUNT(*) FROM capacity WHERE model_id = ?', [$unused->id]));
         self::assertSame(1, $db->delete('aircraft_model', ['id' => $unused->id]));
-        self::assertSame([$flight->model->id], $db->fetchFirstColumn('SELECT model_id FROM capacity'));
+        self::assertSame([$flight->aircraftModel->id], $db->fetchFirstColumn('SELECT model_id FROM capacity'));
     }
 
     public function testDeletingAModelUsedByAFlightIsBlockedAndKeepsItsCapacities(): void
@@ -332,28 +326,11 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         $this->storeFlight($flight);
 
         try {
-            self::connection()->delete('aircraft_model', ['id' => $flight->model->id]);
+            self::connection()->delete('aircraft_model', ['id' => $flight->aircraftModel->id]);
             self::fail('A flight must prevent deletion of its aircraft model.');
         } catch (ForeignKeyConstraintViolationException) {
             self::assertEquals($flight, self::repository()->get($flight->id));
         }
-    }
-
-    public function testCapacityFailureRollsBackTheWholeModel(): void
-    {
-        $model = Flights::twoClassModel();
-        // The second capacity exceeds the range of PostgreSQL INTEGER.
-        $oversized = new AircraftModel($model->id, $model->name, ['economy' => 150, 'business' => 2_147_483_648]);
-
-        try {
-            self::catalog()->addModel($oversized);
-            self::fail('The database must reject the second capacity.');
-        } catch (DriverException $error) {
-            self::assertSame('22003', $error->getSQLState());
-        }
-
-        self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM aircraft_model'));
-        self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM capacity'));
     }
 
     public function testReloadedFlightKeepsItsOwnSalesWindowAndOvernightDuration(): void
@@ -364,7 +341,7 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
         self::repository()->save($flight);
 
         self::bootKernel();
-        $reloaded = self::repository()->get($flight->id, 2);
+        $reloaded = self::repository()->get($flight->id);
         self::assertSame(375, $reloaded->durationMinutes);
         self::assertSame('2026-08-01 00:15:00 UTC', $reloaded->arrival()->format('Y-m-d H:i:s e'));
         self::assertEquals(new SalesRules(10, 90, 30), $reloaded->rules);
@@ -382,36 +359,32 @@ final class AirFlightRepositoryTest extends DatabaseTestCase
     private function storeFlight(AirFlight $flight, AircraftModel ...$otherModels): void
     {
         self::connection()->transactional(function () use ($flight, $otherModels): void {
-            $this->storeCatalog($flight, $flight->model, ...$otherModels);
+            $this->storeCatalog($flight, $flight->aircraftModel, ...$otherModels);
             self::repository()->add($flight);
         });
     }
 
     private function storeCatalog(AirFlight $flight, AircraftModel ...$models): void
     {
-        $catalog = self::catalog();
-        $catalog->addCity($flight->from);
-        $catalog->addCity($flight->to);
-        $catalog->addAirline($flight->airline);
+        $loader = self::service(FixturesLoader::class);
+        $cities = self::service(CityRepositoryInterface::class);
+        $cities->add($flight->from);
+        $cities->add($flight->to);
+        $loader->addAirline($flight->airline);
         foreach ($models as $model) {
-            $catalog->addModel($model);
+            $loader->addModel($model);
         }
-        $catalog->addSalesRules(new SalesRules(14, 150, 60));
+        $loader->addSalesRules(new SalesRules(14, 150, 60));
     }
 
     private function changePrice(AirFlight $flight, int $usd, ?DateTimeImmutable $now = null): void
     {
         $flight->edit(
             $flight->departure,
-            $flight->model,
-            ['economy' => new Money($usd)],
+            $flight->aircraftModel,
+            ['economy' => new TicketPrice($usd)],
             $now ?? new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
         );
-    }
-
-    private static function catalog(): CatalogRepository
-    {
-        return self::service(CatalogRepository::class);
     }
 
     private static function repository(): AirFlightRepositoryInterface

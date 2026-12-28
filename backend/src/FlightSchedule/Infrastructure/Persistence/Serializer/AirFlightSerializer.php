@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\FlightSchedule\Infrastructure\Persistence\Serializer;
 
 use App\FlightSchedule\Domain\AirFlight\AirFlight;
-use App\FlightSchedule\Domain\AirFlight\Money;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\TicketPrice;
 use DateTimeImmutable;
 use DateTimeZone;
 use stdClass;
@@ -23,7 +23,7 @@ final readonly class AirFlightSerializer
 
     /**
      * @return array{
-     *     id: string, version: int|null, from_id: string, to_id: string, airline_id: string, model_id: string,
+     *     id: string, from_id: string, to_id: string, airline_id: string, model_id: string,
      *     departure_at: string, arrival_at: string, prices: string,
      *     open_days: int, close_minutes: int, seat_minutes: int
      * }
@@ -31,15 +31,14 @@ final readonly class AirFlightSerializer
     public function serialize(AirFlight $flight): array
     {
         // Keep every configured price so a later model change can restore the class.
-        $prices = array_map(static fn (Money $price): int => $price->usd, $flight->prices);
+        $prices = array_map(static fn (TicketPrice $price): int => $price->usd, $flight->prices);
 
         return [
             'id' => $flight->id,
-            'version' => $flight->version,
             'from_id' => $flight->from->id,
             'to_id' => $flight->to->id,
             'airline_id' => $flight->airline->id,
-            'model_id' => $flight->model->id,
+            'model_id' => $flight->aircraftModel->id,
             'departure_at' => $flight->departure->format('Y-m-d H:i:s'),
             'arrival_at' => $flight->arrival()->format('Y-m-d H:i:s'),
             'prices' => json_encode($prices, JSON_THROW_ON_ERROR),
@@ -56,7 +55,7 @@ final readonly class AirFlightSerializer
         $departure = new DateTimeImmutable($row['departure_at'], $utc);
         $arrival = new DateTimeImmutable($row['arrival_at'], $utc);
 
-        $flight = new AirFlight(
+        return new AirFlight(
             id: $row['id'],
             from: $this->cities->deserialize([
                 'id' => $row['from_id'], 'name' => $row['from_name'], 'zone' => $row['from_zone'],
@@ -65,7 +64,7 @@ final readonly class AirFlightSerializer
                 'id' => $row['to_id'], 'name' => $row['to_name'], 'zone' => $row['to_zone'],
             ]),
             airline: $this->airlines->deserialize(['id' => $row['airline_id'], 'name' => $row['airline_name']]),
-            model: $this->models->deserialize([
+            aircraftModel: $this->models->deserialize([
                 'model' => ['id' => $row['model_id'], 'name' => $row['model_name']],
                 'capacities' => $rows,
             ]),
@@ -74,16 +73,13 @@ final readonly class AirFlightSerializer
             prices: self::deserializePrices($row['prices']),
             rules: $this->rules->deserialize($row),
         );
-        $flight->recordPersistedVersion($row['version']);
-
-        return $flight;
     }
 
     /**
      * @param non-empty-list<array<string, mixed>> $rows
      *
      * @phpstan-assert non-empty-list<array{
-     *     id: string, version: int, from_id: string, from_name: string, from_zone: string,
+     *     id: string, from_id: string, from_name: string, from_zone: string,
      *     to_id: string, to_name: string, to_zone: string, airline_id: string, airline_name: string,
      *     model_id: string, model_name: string, service_class: string, seats: int,
      *     departure_at: string, arrival_at: string, prices: string,
@@ -103,7 +99,7 @@ final readonly class AirFlightSerializer
                 }
             }
 
-            foreach (['version', 'seats', 'open_days', 'close_minutes', 'seat_minutes'] as $field) {
+            foreach (['seats', 'open_days', 'close_minutes', 'seat_minutes'] as $field) {
                 if (!is_int($row[$field] ?? null)) {
                     throw new UnexpectedValueException(sprintf('Expected an integer in "%s".', $field));
                 }
@@ -111,7 +107,7 @@ final readonly class AirFlightSerializer
         }
     }
 
-    /** @return array<string, Money> */
+    /** @return array<string, TicketPrice> */
     private static function deserializePrices(string $json): array
     {
         $amounts = json_decode($json, flags: JSON_THROW_ON_ERROR);
@@ -124,7 +120,7 @@ final readonly class AirFlightSerializer
             if (!is_string($class) || !is_int($usd)) {
                 throw new UnexpectedValueException('Expected integer amounts keyed by service class in "prices".');
             }
-            $prices[$class] = new Money($usd);
+            $prices[$class] = new TicketPrice($usd);
         }
 
         return $prices;

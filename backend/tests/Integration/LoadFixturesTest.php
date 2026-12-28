@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
+use App\FlightSchedule\Domain\AircraftModel\AircraftModel;
 use App\FlightSchedule\Domain\AirFlight\AirFlight;
-use App\FlightSchedule\Domain\AirFlight\Money;
-use App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface;
+use App\FlightSchedule\Domain\AirFlight\Repository\AirFlightRepositoryInterface;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\TicketPrice;
 use App\FlightSchedule\Infrastructure\Fixtures\FixturesData;
 use App\FlightSchedule\Infrastructure\Fixtures\FixturesGenerator;
+use App\FlightSchedule\Infrastructure\Fixtures\FixturesLoader;
 use App\Tests\Support\DatabaseTestCase;
+use App\Tests\Support\Flights;
 use DateInterval;
 use DatePeriod;
 use DateTimeZone;
@@ -44,7 +47,7 @@ final class LoadFixturesTest extends DatabaseTestCase
         }
         $repository = self::service(AirFlightRepositoryInterface::class);
         $flight = $repository->get($id);
-        $flight->edit($flight->departure->modify('+1 hour'), $flight->model, ['economy' => new Money(300)], $clock->now());
+        $flight->edit($flight->departure->modify('+1 hour'), $flight->aircraftModel, ['economy' => new TicketPrice(300)], $clock->now());
         $repository->save($flight);
         $db->executeStatement('UPDATE sales_policy SET open_days = 14');
         self::assertNotSame($first, self::offers());
@@ -202,6 +205,23 @@ final class LoadFixturesTest extends DatabaseTestCase
             ['Перевозчик Б', '2026-07-20 12:00:00', '2026-07-20 15:00:00', 'economy', 150, 140, 2],
             ['Перевозчик Б', '2026-07-20 12:00:00', '2026-07-20 15:00:00', 'business', 12, 250, 2],
         ], $offers);
+    }
+
+    public function testCapacityFailureRollsBackTheWholeModel(): void
+    {
+        $model = Flights::twoClassModel();
+        // The second capacity exceeds the range of PostgreSQL INTEGER.
+        $oversized = new AircraftModel($model->id, $model->name, ['economy' => 150, 'business' => 2_147_483_648]);
+
+        try {
+            self::service(FixturesLoader::class)->addModel($oversized);
+            self::fail('The database must reject the second capacity.');
+        } catch (DriverException $error) {
+            self::assertSame('22003', $error->getSQLState());
+        }
+
+        self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM aircraft_model'));
+        self::assertSame(0, self::connection()->fetchOne('SELECT COUNT(*) FROM capacity'));
     }
 
     public function testFailedLoadRestoresThePreviousSchedule(): void

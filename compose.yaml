@@ -2,7 +2,9 @@ services:
   php:
     build: ./docker/php
     init: true
-    command: ["sleep", "infinity"]
+    command: ["php", "-S", "0.0.0.0:8000", "-t", "public", "public/index.php"]
+    ports:
+      - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: "postgresql://air:${AIR_DB_PASSWORD:-air}@db:5432/air?serverVersion=17&charset=utf8"
     volumes:

@@ -7,5 +7,6 @@
 # To list all registered routes, run the following command:
 #   bin/console debug:router
 
-controllers:
-    resource: routing.controllers
+flight_schedule:
+    resource: '../src/FlightSchedule/UI/Http/Controller/'
+    type: attribute

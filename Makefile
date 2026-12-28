@@ -1,4 +1,4 @@
-.PHONY: test stan cs cs-fix check db fixtures up stop
+.PHONY: test stan deptrac cs cs-fix check db fixtures up stop
 
 test:
 	docker compose run --rm -e APP_ENV=test php vendor/bin/phpunit $(T)
@@ -6,13 +6,17 @@ test:
 stan:
 	docker compose run --rm --no-deps php vendor/bin/phpstan analyse --no-progress
 
+deptrac:
+	docker compose run --rm --no-deps php vendor/bin/deptrac analyse --fail-on-uncovered --no-progress
+	docker compose run --rm --no-deps php vendor/bin/deptrac debug:unassigned
+
 cs:
 	docker compose run --rm --no-deps php vendor/bin/php-cs-fixer check --diff
 
 cs-fix:
 	docker compose run --rm --no-deps php vendor/bin/php-cs-fixer fix
 
-check: stan cs test
+check: stan deptrac cs test
 
 db:
 	docker compose up -d --wait db

@@ -1,6 +1,7 @@
 # Local tools and generated configuration
 /AGENTS.md
 /.symfony.local.yaml
+/.deptrac.cache
 /auth.json
 /config/reference.php
 /config/schema.json

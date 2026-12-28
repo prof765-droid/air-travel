@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure;
 
-use App\FlightSchedule\Domain\AirFlight\Money;
-use App\FlightSchedule\Domain\AirFlight\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\TicketPrice;
 use App\FlightSchedule\Infrastructure\Persistence\Serializer\AircraftModelSerializer;
 use App\FlightSchedule\Infrastructure\Persistence\Serializer\AirFlightSerializer;
 use App\FlightSchedule\Infrastructure\Persistence\Serializer\AirlineSerializer;
@@ -20,6 +20,12 @@ use UnexpectedValueException;
 
 final class SerializerTest extends TestCase
 {
+    public function testCityRejectsAMissingTimeZone(): void
+    {
+        $this->expectException(UnexpectedValueException::class);
+        (new CitySerializer())->deserialize(['id' => Flights::BELGRADE_ID, 'name' => 'Белград', 'zone' => null]);
+    }
+
     public function testCityAndAirlineRows(): void
     {
         $flight = Flights::july();
@@ -76,7 +82,7 @@ final class SerializerTest extends TestCase
         $flight->edit(
             new DateTimeImmutable('2026-08-01 01:00:35+02:00'),
             $model,
-            ['economy' => new Money(120), 'business' => new Money(250)],
+            ['economy' => new TicketPrice(120), 'business' => new TicketPrice(250)],
             new DateTimeImmutable('2026-07-01 17:30:00 UTC'),
         );
 
@@ -99,7 +105,7 @@ final class SerializerTest extends TestCase
         $serializer = $this->flights();
         $flight = $serializer->deserialize([$row]);
 
-        self::assertEquals([$class => new Money($usd)], $flight->pricesForCurrentAircraftModel());
+        self::assertEquals([$class => new TicketPrice($usd)], $flight->pricesForCurrentAircraftModel());
         $stored = $serializer->serialize($flight);
         self::assertSame(['economy' => 120, 'business' => 250], json_decode($stored['prices'], true, flags: JSON_THROW_ON_ERROR));
     }
@@ -119,23 +125,12 @@ final class SerializerTest extends TestCase
             $row + ['service_class' => 'economy', 'seats' => 150],
         ]);
 
-        self::assertEquals(Flights::twoClassModel(), $flight->model);
-        self::assertSame(7, $flight->version);
-        self::assertSame(7, $this->flights()->serialize($flight)['version']);
+        self::assertEquals(Flights::twoClassModel(), $flight->aircraftModel);
         self::assertEquals(new SalesRules(10, 90, 30), $flight->rules);
         self::assertSame(250, $flight->prices['business']->usd);
         self::assertSame(120, $flight->prices['economy']->usd);
         self::assertSame(375, $flight->durationMinutes);
         self::assertSame('2026-08-01 00:15:00 UTC', $flight->arrival()->format('Y-m-d H:i:s e'));
-    }
-
-    public function testStoredFlightRequiresAPositiveVersion(): void
-    {
-        $row = $this->flightRow() + ['service_class' => 'economy', 'seats' => 180];
-        $row['version'] = 0;
-
-        $this->expectException(DomainException::class);
-        $this->flights()->deserialize([$row]);
     }
 
     #[DataProvider('invalidFlightFields')]
@@ -153,7 +148,6 @@ final class SerializerTest extends TestCase
     public static function invalidFlightFields(): iterable
     {
         yield 'numeric city name' => ['from_name', 42];
-        yield 'string version' => ['version', '7'];
         yield 'string capacity' => ['seats', '180'];
         yield 'scalar prices' => ['prices', 'false'];
         yield 'empty price list' => ['prices', '[]'];
@@ -177,7 +171,6 @@ final class SerializerTest extends TestCase
     {
         return [
             'id' => '42cbb671-f5f2-42b6-8a6a-447cb38bf32b',
-            'version' => 7,
             'from_id' => Flights::BELGRADE_ID, 'from_name' => 'Белград', 'from_zone' => 'Europe/Belgrade',
             'to_id' => Flights::MOSCOW_ID, 'to_name' => 'Москва', 'to_zone' => 'Europe/Moscow',
             'airline_id' => '4570dc89-7045-40b2-8c69-20d8333b2e82', 'airline_name' => 'Перевозчик А',

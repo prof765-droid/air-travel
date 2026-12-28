@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace App\FlightSchedule\Presentation\Console;
+namespace App\FlightSchedule\Infrastructure\Fixtures;
 
-use App\FlightSchedule\Infrastructure\Fixtures\FixturesLoader;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;

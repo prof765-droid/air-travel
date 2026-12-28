@@ -36,4 +36,9 @@ final readonly class AircraftModel
 
         $this->capacities = $validated;
     }
+
+    public function totalCapacity(): int
+    {
+        return array_sum($this->capacities);
+    }
 }

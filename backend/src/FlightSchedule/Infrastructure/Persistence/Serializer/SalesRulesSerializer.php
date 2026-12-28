@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\FlightSchedule\Infrastructure\Persistence\Serializer;
 
-use App\FlightSchedule\Domain\AirFlight\SalesRules;
+use App\FlightSchedule\Domain\AirFlight\ValueObject\SalesRules;
 
 final class SalesRulesSerializer
 {

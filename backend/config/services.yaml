@@ -18,15 +18,19 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-        exclude: '../src/FlightSchedule/Domain/'
+        exclude:
+            - '../src/FlightSchedule/Domain/'
+            - '../src/FlightSchedule/UI/Http/Request/'
+            - '../src/FlightSchedule/UI/Http/Response/'
 
-    App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface: '@App\FlightSchedule\Infrastructure\Persistence\Repository\AirFlightRepository'
+    App\FlightSchedule\Domain\AirFlight\Repository\AirFlightRepositoryInterface: '@App\FlightSchedule\Infrastructure\Persistence\Repository\AirFlightRepository'
+    App\FlightSchedule\Domain\City\Repository\CityRepositoryInterface: '@App\FlightSchedule\Infrastructure\Persistence\Repository\CityRepository'
 
 when@test:
     services:
         test.flight_repository:
-            alias: App\FlightSchedule\Domain\Contract\AirFlightRepositoryInterface
+            alias: App\FlightSchedule\Domain\AirFlight\Repository\AirFlightRepositoryInterface
             public: true
-        test.catalog_repository:
-            alias: App\FlightSchedule\Infrastructure\Persistence\Repository\CatalogRepository
+        test.city_repository:
+            alias: App\FlightSchedule\Domain\City\Repository\CityRepositoryInterface
             public: true
