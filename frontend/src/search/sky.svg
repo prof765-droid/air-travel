@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffb542"/>
+      <stop offset="1" stop-color="#ffe7a4"/>
+    </linearGradient>
+    <linearGradient id="clouds" x2="0" y2="1">
+      <stop stop-color="#fff9eb"/>
+      <stop offset="1" stop-color="#acdafe"/>
+    </linearGradient>
+    <linearGradient id="trail">
+      <stop offset=".25" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="edges">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".18" stop-color="white"/>
+      <stop offset=".66" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fade"><rect width="900" height="540" fill="url(#edges)"/></mask>
+    <linearGradient id="hull" x2="0" y2="1">
+      <stop stop-color="#cde2f9"/>
+      <stop offset=".1" stop-color="#f6fbff"/>
+      <stop offset=".35" stop-color="#fffdf6"/>
+      <stop offset=".52" stop-color="white"/>
+      <stop offset=".78" stop-color="#c0d9f8"/>
+      <stop offset="1" stop-color="#678bc8"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".2" y2="1">
+      <stop stop-color="#eff8ff"/>
+      <stop offset="1" stop-color="#6890cd"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".25" y2="1">
+      <stop stop-color="#186bf2"/>
+      <stop offset="1" stop-color="#0a358e"/>
+    </linearGradient>
+    <pattern id="windows" width="7" height="6" patternUnits="userSpaceOnUse">
+      <rect width="3.3" height="5.3" rx="1.65" fill="#183771"/>
+    </pattern>
+  </defs>
+
+  <circle cx="442" cy="154" r="100" fill="url(#sun)"/>
+  <path fill="#fff" opacity=".55" d="M480 104h218l-25-3c-10-11-23-11-41-10-9-17-39-21-57 0-21-6-31 3-37 8z"/>
+  <g mask="url(#fade)">
+  <path fill="#fff" opacity=".2" d="M17 343q10-34 69-35 30-40 88-35 35-70 105-44 39-57 123-34 78-46 175 18 24-76 102-58 91-107 221 26V540H17Z"/>
+  <path fill="url(#clouds)" d="M72 380q19-37 74-39 30-38 74-23 19-54 78-45 38-79 119-39 27-28 65-21 11-54 76-49 12-51 79-50 33-46 110-34 61 5 63 70 70-10 90 65V540H72Z"/>
+  <path fill="#84bcef" opacity=".6" d="M187 380q76-67 140-66 49-61 156-53 36-31 79-27 35-49 81-37 59-72 123-58 42 10 57 59 67 10 77 50V540H187Z"/>
+  </g>
+
+  <g transform="translate(108 201) rotate(-13)">
+    <path fill="url(#trail)" d="M-142 14 15 28l-157 1zm0 26 194-6-194 18z"/>
+    <path fill="url(#metal)" d="M164 6 93-29.5 82-36.5l21 2L250 5Z"/>
+    <path fill="white" d="m82-36.5 21 2L250 5h-15L105-31.5Z"/>
+    <path fill="#ffb234" d="m82-36.5-10-13q-1-2 2-2h3l16 13 10 4Z"/>
+    <path fill="url(#hull)" d="M3 24Q58 5 119 3L343-1Q382-2 402 17C423 31 412 43 395 49Q377 57 349 56L130 52Q67 49 3 30q-8-3 0-6Z"/>
+    <path fill="#5379b9" d="M92 48Q113 50 147 50L352 51Q388 52 407 43C395 52 373 57 349 56L130 52Q110 51 92 48Z"/>
+    <path fill="#112e64" d="M355 21q15-2 24-11l-4-5 9 3q6 3 9 9-14 10-36 10Z"/>
+    <path stroke="white" stroke-width="1.5" d="M364 18l3 10m5-14 6 12m0-17 16 8"/>
+    <path fill="url(#windows)" transform="translate(0 -3) rotate(.6 276 33)" d="M76 30h20v6H76Z M118 30h180v6H118Z M321 30h26v6H321Z"/>
+    <g stroke="#799ac5" stroke-width="1.2">
+      <rect x="100" y="20" width="12" height="21" rx="3"/>
+      <rect x="304" y="22" width="12" height="22" rx="3"/>
+    </g>
+    <path fill="url(#blue)" d="M31 20 3-54q-2-5 4-5h13q5 0 10 5L77-4Q90 10 116 10Q75 11 31 20Z"/>
+    <path fill="#ffb234" d="M9-37 3-54q-2-5 4-5h13q6 0 13 8Z"/>
+    <path fill="white" d="m24-23 28 5 6 6-29-2zm7 13 30 2-20 6Z"/>
+    <path fill="url(#metal)" d="M24 27q8-3 42-1L-17 55l-21-1Z"/>
+    <path fill="#f4faff" d="M66 26-17 55l-21-1 21-3Z"/>
+    <g transform="translate(-42 8)">
+      <path fill="#5979ad" d="M164 81q17-21 35-23l32 4 6 12Z"/>
+      <path fill="url(#blue)" d="m166 79 21-11q21-6 49-5l2 36q-40 1-51-5l-21-5Z"/>
+      <path fill="#94c6f2" d="m166 79 21-11q21-6 49-5l-8 4q-28 0-62 16Z"/>
+      <ellipse cx="236" cy="81" rx="13" ry="18" fill="#edf7ff"/>
+      <ellipse cx="237" cy="81" rx="10" ry="15" fill="#162f5b"/>
+      <ellipse cx="235" cy="82" rx="3" ry="4" fill="#88a6d3"/>
+    </g>
+    <path fill="url(#metal)" d="M98 44h147L51 134H21l-12-16 15 9L145 57Z"/>
+    <path fill="#fff" d="m21 134 171-82 53-8-194 90Z"/>
+    <path fill="#87a9d6" d="m35 133 168-81 42-8-194 90Z"/>
+    <path fill="#ffac22" d="m21 134-14-22 17 13 22 9Z"/>
+  </g>
+</svg>

@@ -1,4 +1,25 @@
 services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    init: true
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      API_PROXY_TARGET: "http://php:8000"
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - ./frontend/tsconfig.json:/app/tsconfig.json:ro
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   php:
     build: ./docker/php
     init: true
@@ -6,20 +27,29 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      DATABASE_URL: "postgresql://air:${AIR_DB_PASSWORD:-air}@db:5432/air?serverVersion=17&charset=utf8"
+      - AIR_DB_HOST=db
+      - AIR_DB_NAME
+      - AIR_DB_USER
+      - AIR_DB_PASSWORD
     volumes:
       - ./backend:/app
 
   db:
     image: postgres:17
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_DB: air
-      POSTGRES_USER: air
-      POSTGRES_PASSWORD: ${AIR_DB_PASSWORD:-air}
+      POSTGRES_DB: ${AIR_DB_NAME:?Set AIR_DB_NAME in backend/.env.local}
+      POSTGRES_USER: ${AIR_DB_USER:?Set AIR_DB_USER in backend/.env.local}
+      POSTGRES_PASSWORD: ${AIR_DB_PASSWORD:?Set AIR_DB_PASSWORD in backend/.env.local}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "air", "-d", "postgres"]
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${POSTGRES_PASSWORD}" psql -X -w -h db
+          -U "$${POSTGRES_USER}" -d postgres -c 'SELECT 1'
       interval: 2s
       timeout: 3s
       retries: 30

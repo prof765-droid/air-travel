@@ -1,4 +1,8 @@
-.PHONY: test stan deptrac cs cs-fix check db fixtures up stop
+ifneq ($(wildcard backend/.env.local),)
+export COMPOSE_ENV_FILES ?= backend/.env.local
+endif
+
+.PHONY: test stan deptrac cs cs-fix check db fixtures up start stop
 
 test:
 	docker compose run --rm -e APP_ENV=test php vendor/bin/phpunit $(T)
@@ -29,8 +33,11 @@ fixtures:
 	docker compose up -d --wait db
 	docker compose run --rm php bin/console app:fixtures:load
 
-up:
-	docker compose up -d --wait php db
+up: start
+
+start:
+	docker compose up -d --wait
+	docker compose exec -T php bin/console dbal:run-sql --quiet 'SELECT 1'
 
 stop:
-	docker compose stop php db
+	docker compose stop

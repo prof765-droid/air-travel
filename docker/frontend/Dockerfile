@@ -1,0 +1,8 @@
+FROM node:24-alpine
+
+WORKDIR /app
+RUN chown node:node /app
+USER node
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund

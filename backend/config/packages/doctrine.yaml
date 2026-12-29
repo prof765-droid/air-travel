@@ -1,7 +1,14 @@
 # yaml-language-server: $schema=../schema.json
 doctrine:
     dbal:
-        url: '%env(DATABASE_URL)%'
+        driver: pdo_pgsql
+        host: '%env(AIR_DB_HOST)%'
+        port: 5432
+        dbname: '%env(AIR_DB_NAME)%'
+        user: '%env(AIR_DB_USER)%'
+        password: '%env(AIR_DB_PASSWORD)%'
+        server_version: '17'
+        charset: utf8
 
 when@test:
     doctrine:
